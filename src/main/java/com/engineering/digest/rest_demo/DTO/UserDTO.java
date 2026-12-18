@@ -20,4 +20,11 @@ public class UserDTO {
     @Min(value = 1,message = "Age must be at least 1")
     @Max(value = 70,message = "Age cannot exceed 70")
     private int age;
+
+    @Size(min = 2, max = 50)
+    @NotBlank(message = "Role cannot be un-mentioned")
+    private String role;
+
+    @NotBlank(message = "Password cannot be blank")
+    private String password;
 }

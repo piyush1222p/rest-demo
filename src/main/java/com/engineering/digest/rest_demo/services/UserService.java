@@ -7,8 +7,10 @@ import com.engineering.digest.rest_demo.exception.ResourceNotFoundException;
 import com.engineering.digest.rest_demo.mapper.UserMapper;
 import com.engineering.digest.rest_demo.model.User;
 import com.engineering.digest.rest_demo.repository.UserJPARepository;
+import com.engineering.digest.rest_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,15 +21,19 @@ import java.util.List;
 public class UserService {
     private final UserMapper userMapper;
     private final UserJPARepository userRepository;
+    private final PasswordEncoder  passwordEncoder;
+    private final AccessControl accessControl;
 
     public List<User> getAllUsers() {
+        accessControl.allowOnlyAdmin();
         log.info("Fetching all users");
         List<User> users = userRepository.findAll();
         log.info("Total users found: {}", users.size());
         return users;
     }
 
-    public User getUserById(int userId){
+    public User getUserById(int userId) {
+        accessControl.allowSameUserOrAdmin(userId);
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             log.warn("User not found with id: {}", userId);
@@ -41,12 +47,15 @@ public class UserService {
     public UserResponse createUser(UserDTO userRequest) {
         log.info("Creating new user with name: {}", userRequest.getName());
         User user = userMapper.toUser(userRequest);
+        user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
+        user.setRole("USER");
         UserResponse response = userMapper.toResponse(userRepository.save(user));
         log.info("User created successfully with id: {}", response.getId());
         return response;
     }
 
     public User replaceUser(int id, UserDTO userRequest) {
+        accessControl.allowSameUserOrAdmin(id);
         log.info("Replacing user with id: {}", id);
         User user = userMapper.toUser(userRequest);
         user.setId(id);
@@ -54,6 +63,7 @@ public class UserService {
     }
 
     public User updateUser(int id, UserPatchDTO userRequest) {
+        accessControl.allowSameUserOrAdmin(id);
         log.info("Updating user with id: {}", id);
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User with id " + id + " not found"));
@@ -68,11 +78,13 @@ public class UserService {
     }
 
     public void deleteUser(int id) {
+        accessControl.allowOnlyAdmin();
         log.info("Deleting user with id: {}", id);
         userRepository.deleteById(id);
     }
 
     public List<User> searchUsers(String name) {
+        accessControl.allowOnlyAdmin();
         log.info("Searching users with name containing: {}", name);
         return userRepository.findByNameContainingIgnoreCase(name);
     }

@@ -18,3 +18,7 @@ logging:
     org:
       springframework:
         security : DEBUG
+
+jwt:
+  secret: mySecretKeyForJWTTokenGenerationIsPiyushShukla@007
+  expiration : 3600000

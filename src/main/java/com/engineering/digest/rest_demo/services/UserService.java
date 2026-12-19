@@ -10,9 +10,13 @@ import com.engineering.digest.rest_demo.repository.UserJPARepository;
 import com.engineering.digest.rest_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.List;
 
 @Service
@@ -23,16 +27,30 @@ public class UserService {
     private final UserJPARepository userRepository;
     private final PasswordEncoder  passwordEncoder;
     private final AccessControl accessControl;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
 
     public List<User> getAllUsers() {
+        String cacheKey = "user:all";
+        String dataFromRedis = redisTemplate.opsForValue().get(cacheKey);
+        if(dataFromRedis != null){
+            return objectMapper.readValue(dataFromRedis, new TypeReference<List<User>>() {});
+        }
         accessControl.allowOnlyAdmin();
         log.info("Fetching all users");
         List<User> users = userRepository.findAll();
+        redisTemplate.opsForValue().set(cacheKey,objectMapper.writeValueAsString(users),Duration.ofMinutes(10));
         log.info("Total users found: {}", users.size());
         return users;
     }
 
     public User getUserById(int userId) {
+        String cacheKey = "user:" + userId;
+        String dataFromRedis = redisTemplate.opsForValue().get(cacheKey);
+        if(dataFromRedis != null){
+            return objectMapper.readValue(dataFromRedis, User.class);
+        }
+
         accessControl.allowSameUserOrAdmin(userId);
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -40,6 +58,7 @@ public class UserService {
             throw new ResourceNotFoundException(
                     "User with id " + userId + " not found");
         }
+        redisTemplate.opsForValue().set(cacheKey,objectMapper.writeValueAsString(user), Duration.ofMinutes(10));
         log.info("User found: {}", user.getName());
         return user;
     }

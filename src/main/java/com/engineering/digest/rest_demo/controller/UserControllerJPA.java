@@ -1,6 +1,7 @@
 package com.engineering.digest.rest_demo.controller;
 
 import com.engineering.digest.rest_demo.DTO.UserDTO;
+import com.engineering.digest.rest_demo.DTO.UserListResponse;
 import com.engineering.digest.rest_demo.DTO.UserPatchDTO;
 import com.engineering.digest.rest_demo.DTO.UserResponse;
 import com.engineering.digest.rest_demo.model.User;
@@ -23,13 +24,13 @@ public class UserControllerJPA {
 
     @GetMapping("/user")
     @Operation(summary = "Fetch All Users", description = "This API endpoint returns all the users")
-    public ResponseEntity<List<User>> getUsers(){
+    public ResponseEntity<UserListResponse> getUsers() {
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
     @GetMapping("/user/{id}")
     @Operation(summary = "Returns a single asked user", description = "This API endpoint returns the single asked user")
-    public ResponseEntity<User> getUser(@PathVariable int id){
+    public ResponseEntity<UserResponse> getUser(@PathVariable int id){
         return  ResponseEntity.ok(userService.getUserById(id));
     }
 
@@ -48,13 +49,13 @@ public class UserControllerJPA {
 
     @PatchMapping("/updateUsers")
     @Operation(summary = "Update details of User",description = "This API endpoint updates quant details of User")
-    public ResponseEntity<User> updateUser(@RequestBody UserPatchDTO user, @RequestParam Integer id){
+    public ResponseEntity<UserResponse> updateUser(@RequestBody UserPatchDTO user, @RequestParam Integer id){
         return ResponseEntity.ok().body(userService.updateUser(id,user));
     }
 
     @PutMapping("/replaceUsers/{id}")
     @Operation(summary = "Replaces the whole USER",description = "Replaces or Modifies the whole User entity with requested User")
-    public ResponseEntity<User> putUser(@RequestBody UserDTO user, @PathVariable int id){
+    public ResponseEntity<UserResponse> putUser(@RequestBody UserDTO user, @PathVariable int id){
         return ResponseEntity.ok().body(userService.replaceUser(id,user));
     }
 

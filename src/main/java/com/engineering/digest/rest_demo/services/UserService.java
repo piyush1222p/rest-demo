@@ -1,6 +1,7 @@
 package com.engineering.digest.rest_demo.services;
 
 import com.engineering.digest.rest_demo.DTO.UserDTO;
+import com.engineering.digest.rest_demo.DTO.UserListResponse;
 import com.engineering.digest.rest_demo.DTO.UserPatchDTO;
 import com.engineering.digest.rest_demo.DTO.UserResponse;
 import com.engineering.digest.rest_demo.exception.ResourceNotFoundException;
@@ -10,13 +11,12 @@ import com.engineering.digest.rest_demo.repository.UserJPARepository;
 import com.engineering.digest.rest_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 
-import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -27,30 +27,20 @@ public class UserService {
     private final UserJPARepository userRepository;
     private final PasswordEncoder  passwordEncoder;
     private final AccessControl accessControl;
-    private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
 
-    public List<User> getAllUsers() {
-        String cacheKey = "user:all";
-        String dataFromRedis = redisTemplate.opsForValue().get(cacheKey);
-        if(dataFromRedis != null){
-            return objectMapper.readValue(dataFromRedis, new TypeReference<List<User>>() {});
-        }
+    @Cacheable(value = "users", key = "'all'")
+    public UserListResponse getAllUsers() {
         accessControl.allowOnlyAdmin();
         log.info("Fetching all users");
         List<User> users = userRepository.findAll();
-        redisTemplate.opsForValue().set(cacheKey,objectMapper.writeValueAsString(users),Duration.ofMinutes(10));
         log.info("Total users found: {}", users.size());
-        return users;
+        List<UserResponse> responseUsers = new ArrayList<>(
+                users.stream().map(userMapper::toResponse).toList()
+        );
+        return new UserListResponse(responseUsers);
     }
-
-    public User getUserById(int userId) {
-        String cacheKey = "user:" + userId;
-        String dataFromRedis = redisTemplate.opsForValue().get(cacheKey);
-        if(dataFromRedis != null){
-            return objectMapper.readValue(dataFromRedis, User.class);
-        }
-
+    @Cacheable(value = "user",key = "#userId")
+    public UserResponse getUserById(int userId) {
         accessControl.allowSameUserOrAdmin(userId);
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
@@ -58,9 +48,8 @@ public class UserService {
             throw new ResourceNotFoundException(
                     "User with id " + userId + " not found");
         }
-        redisTemplate.opsForValue().set(cacheKey,objectMapper.writeValueAsString(user), Duration.ofMinutes(10));
         log.info("User found: {}", user.getName());
-        return user;
+        return userMapper.toResponse(user);
     }
 
     public UserResponse createUser(UserDTO userRequest) {
@@ -73,15 +62,18 @@ public class UserService {
         return response;
     }
 
-    public User replaceUser(int id, UserDTO userRequest) {
+    @CacheEvict(key = "#id", value = "user")
+    public UserResponse replaceUser(int id, UserDTO userRequest) {
         accessControl.allowSameUserOrAdmin(id);
         log.info("Replacing user with id: {}", id);
         User user = userMapper.toUser(userRequest);
+        user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
         user.setId(id);
-        return userRepository.save(user);
+        return userMapper.toResponse(userRepository.save(user));
     }
 
-    public User updateUser(int id, UserPatchDTO userRequest) {
+    @CacheEvict(key = "#id", value = "user")
+    public UserResponse updateUser(int id, UserPatchDTO userRequest) {
         accessControl.allowSameUserOrAdmin(id);
         log.info("Updating user with id: {}", id);
         User existingUser = userRepository.findById(id)
@@ -93,9 +85,13 @@ public class UserService {
         if (newUser.getName() != null && !newUser.getName().isBlank()) {
             existingUser.setName(newUser.getName());
         }
-        return userRepository.save(existingUser);
+        if(newUser.getPassword() != null && !newUser.getPassword().isBlank()) {
+            existingUser.setPassword(passwordEncoder.encode(newUser.getPassword()));
+        }
+        return userMapper.toResponse(userRepository.save(existingUser));
     }
 
+    @CacheEvict(key = "#id", value = "user")
     public void deleteUser(int id) {
         accessControl.allowOnlyAdmin();
         log.info("Deleting user with id: {}", id);

@@ -4,6 +4,7 @@ import com.engineering.digest.rest_demo.DTO.UserDTO;
 import com.engineering.digest.rest_demo.DTO.UserListResponse;
 import com.engineering.digest.rest_demo.DTO.UserPatchDTO;
 import com.engineering.digest.rest_demo.DTO.UserResponse;
+import com.engineering.digest.rest_demo.configuration.RabbitMQConfiguration;
 import com.engineering.digest.rest_demo.exception.ResourceNotFoundException;
 import com.engineering.digest.rest_demo.mapper.UserMapper;
 import com.engineering.digest.rest_demo.model.User;
@@ -11,6 +12,7 @@ import com.engineering.digest.rest_demo.repository.UserJPARepository;
 import com.engineering.digest.rest_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,6 +29,7 @@ public class UserService {
     private final UserJPARepository userRepository;
     private final PasswordEncoder  passwordEncoder;
     private final AccessControl accessControl;
+    private final RabbitTemplate rabbitTemplate;
 
     @Cacheable(value = "users", key = "'all'")
     public UserListResponse getAllUsers() {
@@ -59,6 +62,11 @@ public class UserService {
         user.setRole("USER");
         UserResponse response = userMapper.toResponse(userRepository.save(user));
         log.info("User created successfully with id: {}", response.getId());
+
+        String event = "USER CREATED | id= "+response.getId()+" | name= "+response.getName();
+        rabbitTemplate.convertAndSend(RabbitMQConfiguration.EXCHANGE,"user.created",event);
+        log.info("Published 'user.created' event to exchange '{}'", RabbitMQConfiguration.EXCHANGE);
+
         return response;
     }
 
@@ -95,6 +103,11 @@ public class UserService {
     public void deleteUser(int id) {
         accessControl.allowOnlyAdmin();
         log.info("Deleting user with id: {}", id);
+
+        String event = "USER DELETED | id= "+id;
+        rabbitTemplate.convertAndSend(RabbitMQConfiguration.EXCHANGE, "user.deleted", event);
+        log.info("Deleted user with id: {}", id);
+
         userRepository.deleteById(id);
     }
 

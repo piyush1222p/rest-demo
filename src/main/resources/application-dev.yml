@@ -3,6 +3,9 @@ springapplication:
 server:
   port: 8080
 spring:
+  elasticsearch:
+    uris:
+      - http://localhost:9200
   datasource:
     url: jdbc:mysql://localhost:3306/bootcamp
     username: root

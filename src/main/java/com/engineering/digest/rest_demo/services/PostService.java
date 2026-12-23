@@ -10,6 +10,7 @@ import com.engineering.digest.rest_demo.search.PostSearchRepository;
 import com.engineering.digest.rest_demo.repository.UserJPARepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -20,7 +21,8 @@ import java.util.List;
 public class PostService {
     private final PostRepository postRepository;
     private final UserJPARepository userRepository;
-    private final PostSearchRepository postSearchRepository;
+    @Autowired(required = false)
+    private PostSearchRepository postSearchRepository;
 
     public Post createPost(int userId, String title, String content) {
         log.info("Creating post for userId: {}", userId);
@@ -40,16 +42,24 @@ public class PostService {
                 .tags(saved.getTags() != null ? saved.getTags().stream().map(Tag::getName).toList(): null)
                 .createAt(saved.getCreatedAt())
                 .build();
-        postSearchRepository.save(postDocument);
+        if (postSearchRepository != null) {
+            postSearchRepository.save(postDocument);
+        }
         log.info("Post indexed with elastic search id {}", postDocument.getId());
         return saved;
     }
 
     public List<PostDocument> searchPosts(String query){
+        if (postSearchRepository == null) {
+            return List.of();
+        }
         return postSearchRepository.findByTitleOrContent(query, query);
     }
 
     public List<PostDocument> searchByTag(String tags) {
+        if (postSearchRepository == null) {
+            return List.of();
+        }
         return postSearchRepository.findByTags(tags);
     }
 

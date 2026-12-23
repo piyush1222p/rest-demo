@@ -46,3 +46,4 @@ application-local.yml
 
 ### Project Structure ###
 /src/main/java/com/engineering/digest/rest_demo/RestDemoApplication.java
+bootcamp-schema.sql

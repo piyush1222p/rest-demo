@@ -11,6 +11,8 @@ import com.engineering.digest.rest_demo.repository.UserJPARepository;
 import com.engineering.digest.rest_demo.security.AccessControl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,9 +32,11 @@ public class UserService {
     private final UserJPARepository userRepository;
     private final PasswordEncoder  passwordEncoder;
     private final AccessControl accessControl;
-    private final KafkaTemplate<String,String> kafkaTemplate;
+    @Autowired(required = false)
+    private KafkaTemplate<String,String> kafkaTemplate;
+    @Value("${app.kafka.enabled:true}")
+    private boolean kafkaEnabled;
 
-    @Cacheable(value = "users", key = "'all'")
     public UserListResponse getAllUsers() {
         accessControl.allowOnlyAdmin();
         log.info("Fetching all users");
@@ -43,7 +47,6 @@ public class UserService {
         );
         return new UserListResponse(responseUsers);
     }
-    @Cacheable(value = "user",key = "#userId")
     public UserResponse getUserById(int userId) {
         accessControl.allowSameUserOrAdmin(userId);
         User user = userRepository.findById(userId).orElse(null);
@@ -65,24 +68,29 @@ public class UserService {
         log.info("User created successfully with id: {}", response.getId());
 
         // Event-Listener program
-        String topic = "user-events";
-        String key = String.valueOf(response.getId());
-        String value = "USER CREATED | id= "+response.getId() + " | name= "+response.getName();
-        kafkaTemplate.send(topic,key,value).whenComplete((result, exception) -> {
-            if(exception == null){
-                log.info("Event published to partition {} at offset {}",
-                        result.getRecordMetadata().partition(),
-                        result.getRecordMetadata().offset()
-                );
-            }else{
-                log.error("Failed to publish event for user id {}", response.getId(),exception);
+        if (kafkaEnabled && kafkaTemplate != null) {
+            try {
+                String topic = "user-events";
+                String key = String.valueOf(response.getId());
+                String value = "USER CREATED | id= " + response.getId() + " | name= " + response.getName();
+                kafkaTemplate.send(topic, key, value).whenComplete((result, exception) -> {
+                    if (exception == null) {
+                        log.info("Event published to partition {} at offset {}",
+                                result.getRecordMetadata().partition(),
+                                result.getRecordMetadata().offset()
+                        );
+                    } else {
+                        log.error("Failed to publish event for user id {}", response.getId(), exception);
+                    }
+                });
+            } catch (Exception e) {
+                log.warn("Kafka unavailable, skipping USER CREATED event for id {}: {}", response.getId(), e.getMessage());
             }
-        });
+        }
 
         return response;
     }
 
-    @CacheEvict(key = "#id", value = "user")
     public UserResponse replaceUser(int id, UserDTO userRequest) {
         accessControl.allowSameUserOrAdmin(id);
         log.info("Replacing user with id: {}", id);
@@ -92,7 +100,6 @@ public class UserService {
         return userMapper.toResponse(userRepository.save(user));
     }
 
-    @CacheEvict(key = "#id", value = "user")
     public UserResponse updateUser(int id, UserPatchDTO userRequest) {
         accessControl.allowSameUserOrAdmin(id);
         log.info("Updating user with id: {}", id);
@@ -110,24 +117,29 @@ public class UserService {
         }
 
         // Event-Listener program
-        String topic = "user-events";
-        String key = String.valueOf(newUser.getId());
-        String value = "USER UPDATED | id= "+newUser.getId() + " | name= "+newUser.getName();
-        kafkaTemplate.send(topic,key,value).whenComplete((result, exception) -> {
-            if(exception == null){
-                log.info("Event published to partition {} at offset {}",
-                        result.getRecordMetadata().partition(),
-                        result.getRecordMetadata().offset()
-                );
-            }else{
-                log.error("Failed to publish event for user id {}", newUser.getId(),exception);
+        if (kafkaEnabled && kafkaTemplate != null) {
+            try {
+                String topic = "user-events";
+                String key = String.valueOf(newUser.getId());
+                String value = "USER UPDATED | id= " + newUser.getId() + " | name= " + newUser.getName();
+                kafkaTemplate.send(topic, key, value).whenComplete((result, exception) -> {
+                    if (exception == null) {
+                        log.info("Event published to partition {} at offset {}",
+                                result.getRecordMetadata().partition(),
+                                result.getRecordMetadata().offset()
+                        );
+                    } else {
+                        log.error("Failed to publish event for user id {}", newUser.getId(), exception);
+                    }
+                });
+            } catch (Exception e) {
+                log.warn("Kafka unavailable, skipping USER UPDATED event for id {}: {}", newUser.getId(), e.getMessage());
             }
-        });
+        }
 
         return userMapper.toResponse(userRepository.save(existingUser));
     }
 
-    @CacheEvict(key = "#id", value = "user")
     public void deleteUser(int id) {
         accessControl.allowOnlyAdmin();
         log.info("Deleting user with id: {}", id);

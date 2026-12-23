@@ -28,7 +28,9 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(
                 auth -> auth
-                        .requestMatchers("/","/auth/**","/api-docs-ui/**","/api-spec/**").permitAll()
+                        .requestMatchers("/","/auth/**","/api-docs-ui/**","/api-spec/**","/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**").permitAll()
                         .requestMatchers("/users/createUsers").permitAll()
                         .requestMatchers(HttpMethod.POST,"/users").permitAll()
                         .requestMatchers(HttpMethod.DELETE,"/users/**").hasRole("ADMIN")

@@ -9,5 +9,10 @@ pipeline {
                 sh 'mvn clean package -DskipTests'
             }
         }
+        stage('Archive'){
+            steps{
+                archiveArtificats artifacts: 'target/*.jar'
+            }
+        }
     }
 }

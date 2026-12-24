@@ -1,11 +1,13 @@
-pipeline{
-    agent any{
-        tools{
-            maven: 'Maven_3'
-        }
-
-        stages{
-            sh 'mvn clean package'
+pipeline {
+    agent any
+    tools {
+        maven 'Maven_3'
+    }
+    stages {
+        stage('Build') {
+            steps {
+                sh 'mvn clean package'
+            }
         }
     }
 }

@@ -11,7 +11,7 @@ pipeline {
         }
         stage('Archive'){
             steps{
-                archiveArtificats artifacts: 'target/*.jar'
+                archiveArtifacts artifacts: 'target/*.jar'
             }
         }
     }

@@ -6,6 +6,10 @@ pipeline {
     environment{
         EC2_HOST = '13.233.136.177'
     }
+    triggers{
+        pollSCM('H/2 * * * *')
+
+    }
     stages {
         stage('Build') {
             steps {

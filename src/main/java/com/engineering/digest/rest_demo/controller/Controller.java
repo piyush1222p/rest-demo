@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class Controller {
     @GetMapping("/home")
     public String index(){
-        return "Hello World!";
+        return "Deployment Confirms Author aka Piyush Shukla";
     }
 
     @GetMapping("/number")

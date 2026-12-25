@@ -63,7 +63,10 @@ public class UserService {
         log.info("Creating new user with name: {}", userRequest.getName());
         User user = userMapper.toUser(userRequest);
         user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
-        user.setRole("USER");
+        String assignedRole = (userRequest.getRole() != null && !userRequest.getRole().isBlank())
+                ? userRequest.getRole().trim().toUpperCase()
+                : "USER";
+        user.setRole(assignedRole);
         UserResponse response = userMapper.toResponse(userRepository.save(user));
         log.info("User created successfully with id: {}", response.getId());
 
